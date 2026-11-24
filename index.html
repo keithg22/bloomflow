@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Bloom Flow</title>
+
+<meta name="theme-color" content="#1a1a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bloom Flow">
+
+<style>
+:root {
+  --bg: #0f0f0f;
+  --surface: #1a1a1a;
+  --surface2: #242424;
+  --text: #f5f5f5;
+  --muted: #a0a0a0;
+  --accent: #c9a86c;
+  --accent-dark: #a88b4f;
+  --danger: #e05a5a;
+  --success: #5ae07a;
+  --border: #333;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100dvh;
+  padding-bottom: 72px;
+  -webkit-font-smoothing: antialiased;
+}
+header {
+  padding: 20px 16px 12px;
+  text-align: center;
+  background: linear-gradient(180deg, #1a1a1a 0%, transparent 100%);
+}
+.date-banner { font-size: 13px; color: var(--muted); letter-spacing: 0.5px; }
+.tagline { font-size: 22px; font-weight: 600; margin: 4px 0 2px; }
+.sub { font-size: 14px; color: var(--muted); }
+.tabs {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  display: flex; background: #111; border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 100;
+}
+.tab {
+  flex: 1; text-align: center; padding: 12px 4px 8px;
+  font-size: 12px; color: var(--muted); background: none; border: none; color: var(--muted);
+}
+.tab.active { color: var(--accent); font-weight: 600; }
+.panel { display: none; padding: 8px 16px 24px; }
+.panel.active { display: block; }
+label { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+select, input, button {
+  font-size: 16px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); padding: 12px;
+}
+select, input { width: 100%; }
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; }
+.card {
+  background: var(--surface); border-radius: var(--radius); padding: 16px;
+  margin: 12px 0; border: 1px solid var(--border);
+}
+.step {
+  background: var(--surface2); border-radius: 12px; padding: 14px; margin: 8px 0;
+  border-left: 4px solid transparent; transition: all 0.2s;
+}
+.step.active { border-left-color: var(--accent); background: #2a2520; }
+.step .title { font-weight: 600; }
+.step .meta { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.valve { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; margin-left: 6px; }
+.valve.open { background: #1e3a2f; color: #7dcea0; }
+.valve.closed { background: #3a1e1e; color: #e07a7a; }
+.timer-display {
+  font-size: 64px; font-weight: 300; text-align: center; letter-spacing: -2px;
+  margin: 8px 0; font-variant-numeric: tabular-nums;
+}
+.scale-target { text-align: center; font-size: 18px; color: var(--accent); margin-bottom: 12px; }
+.btn {
+  background: var(--accent); color: #111; border: none; font-weight: 600;
+  padding: 14px; border-radius: 12px; width: 100%; margin: 6px 0;
+}
+.btn.secondary { background: var(--surface2); color: var(--text); }
+.btn.danger { background: var(--danger); color: white; }
+.btn.small { padding: 8px 12px; width: auto; font-size: 14px; }
+.history-item {
+  background: var(--surface); border-radius: 12px; padding: 14px; margin: 8px 0;
+  border: 1px solid var(--border);
+}
+.stars { color: var(--accent); letter-spacing: 2px; }
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+  align-items: flex-end; z-index: 200;
+}
+.modal {
+  background: var(--surface); width: 100%; max-height: 85dvh; overflow-y: auto;
+  border-radius: 20px 20px 0 0; padding: 20px; padding-bottom: calc(20px + env(safe-area-inset-bottom));
+}
+.helper { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.range-val { float: right; color: var(--accent); font-weight: 600; }
+.valve-banner { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; padding: 6px 14px; border-radius: 20px; text-transform: uppercase; }
+.valve-banner.open { background: #1e3a2f; color: #7dcea0; }
+.valve-banner.closed { background: #5a1e1e; color: #ffb3b3; }
+.toast { position: fixed; left: 16px; right: 16px; bottom: 84px; background: #2a2520; color: var(--text); border: 1px solid var(--accent-dark); border-radius: 12px; padding: 14px; font-size: 15px; z-index: 300; display: none; }
+.toast.error { border-color: var(--danger); }
+.pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--surface2); color: var(--muted); margin-left: 6px; vertical-align: middle; }
+.pill.tana { background: #2a2520; color: var(--accent); }
+.pill.ok { background: #1e3a2f; color: #7dcea0; }
+.hist-meta { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+.hist-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.status-line { font-size: 14px; margin: 6px 0; }
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; font-size: 15px; }
+.toggle-row input { width: auto; transform: scale(1.4); }
+details summary { color: var(--muted); font-size: 14px; margin-top: 16px; cursor: pointer; }
+.preview-step { font-size: 14px; padding: 4px 0; color: var(--text); }
+.preview-step .t { color: var(--muted); display: inline-block; min-width: 44px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="date-banner" id="dateBanner"></div>
+  <div class="tagline">A slower, better cup</div>
+  <div class="sub">Make room for the ritual. Your brew, one thoughtful pour at a time.</div>
+</header>
+
+<div class="panel active" id="panel-brew">
+  <div id="setupArea">
+    <div class="card">
+      <label>Bean</label>
+      <select id="beanSelect"></select>
+      <div class="helper" id="beanInfo"></div>
+      <div class="row">
+        <div>
+          <label>Coffee (g)</label>
+          <input type="number" id="coffee" min="5" max="60" step="0.5" value="20" inputmode="decimal">
+        </div>
+        <div>
+          <label>Water (g)</label>
+          <input type="number" id="water" min="50" max="1000" step="5" value="300" inputmode="decimal">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Temp (°F)</label>
+          <input type="number" id="temp" min="175" max="212" step="1" value="205" inputmode="numeric">
+        </div>
+        <div>
+          <label>Grind</label>
+          <select id="grind"></select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Pour pace (s)</label>
+          <input type="number" id="pourSeconds" min="5" max="30" step="1" value="13" inputmode="numeric">
+          <div class="helper">How long to pour each pulse</div>
+        </div>
+        <div>
+          <label>Ratio</label>
+          <div id="ratioDisplay" style="padding:12px; font-weight:600; color:var(--accent);">1:15</div>
+          <div class="helper">Water follows the dose</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="recipeControls">
+      <label>Recipe</label>
+      <select id="recipeSelect">
+        <option value="46">4:6 · Kasuya</option>
+        <option value="hoffmann-classic">Hoffmann · Classic</option>
+        <option value="hoffmann-one-cup">Hoffmann · Better 1 Cup</option>
+        <option value="switch-hybrid">Switch Hybrid · open then steep</option>
+      </select>
+      <div class="helper" id="recipeNote"></div>
+      <div id="fourSixControls">
+        <label>First 40% split <span class="range-val" id="splitVal">42</span></label>
+        <input type="range" id="firstSplit" min="30" max="70" value="42">
+        <div class="helper">More in pour one = brighter; less = sweeter.</div>
+        <label>Pours for final 60%</label>
+        <select id="strengthPours">
+          <option value="1">1 pour · lighter</option>
+          <option value="2">2 pours</option>
+          <option value="3" selected>3 pours · classic</option>
+          <option value="4">4 pours</option>
+          <option value="5">5 pours</option>
+          <option value="6">6 pours · stronger</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn" id="startBtn">Start Brew</button>
+    <div id="stepsPreview" style="margin-top:16px;"></div>
+  </div>
+
+  <div id="brewArea" style="display:none; position:fixed; inset:0; background:#000; z-index:50; padding:40px 20px; flex-direction:column; justify-content:center; align-items:center; gap:22px;">
+    <div id="stepProgress" style="color:#666; font-size:13px; letter-spacing:2px; text-transform:uppercase;"></div>
+    <div id="valveBanner" class="valve-banner open">Valve open</div>
+    <div style="position:relative; width:240px; height:240px; display:flex; align-items:center; justify-content:center;">
+      <svg width="240" height="240" style="position:absolute; transform:rotate(-90deg);">
+        <circle cx="120" cy="120" r="100" fill="none" stroke="#222" stroke-width="8"/>
+        <circle id="progressRing" cx="120" cy="120" r="100" fill="none" stroke="#f5c542" stroke-width="8" stroke-linecap="round" stroke-dasharray="628" stroke-dashoffset="628"/>
+      </svg>
+      <div style="text-align:center; z-index:1;">
+        <div class="timer-display" id="timer" style="font-size:64px; font-weight:300; color:#fff; letter-spacing:-2px;">0:00</div>
+        <div id="pourTimer" style="font-size:15px; color:#f5c542; margin-top:4px; min-height:20px;">&nbsp;</div>
+      </div>
+    </div>
+    <div id="scaleTarget" style="font-size:28px; font-weight:600; color:#fff;">— g</div>
+    <div style="text-align:center; max-width:340px;">
+      <div id="currentTitle" style="font-size:20px; font-weight:600; color:#fff; margin-bottom:4px;">Ready</div>
+      <div id="currentInstruction" style="font-size:15px; color:#888;">—</div>
+    </div>
+    <div style="width:100%; max-width:340px; display:flex; gap:12px;">
+      <button class="btn secondary" id="resetBtn" style="flex:1; background:#1a1a1a; color:#aaa; border:none; border-radius:12px; padding:14px;">Reset</button>
+      <button class="btn" id="nextBtn" style="flex:2; display:none; background:#f5c542; color:#111; border:none; border-radius:12px; padding:14px; font-weight:600;">Next</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="panel-history">
+  <h2 style="margin:16px 0 8px">Brew History</h2>
+  <div id="historyList"></div>
+</div>
+
+<div class="panel" id="panel-beans">
+  <h2 style="margin:16px 0 8px">Bean Profiles</h2>
+  <div class="helper" id="beanSyncNote"></div>
+  <button class="btn secondary" id="refreshBeansBtn" style="display:none">Refresh beans from Tana</button>
+  <div id="beanList"></div>
+  <button class="btn" id="addBeanBtn">+ Add Bean</button>
+</div>
+
+<div class="panel" id="panel-tana">
+  <h2 style="margin:16px 0 8px">Tana</h2>
+  <div class="card">
+    <div class="status-line" id="tanaStatus">Not connected</div>
+    <div class="helper">Connect once. Brews then go straight into your Tana workspace “Keith Grant” as #Brew nodes under their bean, and the bean list comes from your #Bean Profile nodes.</div>
+    <button class="btn" id="tanaConnectBtn">Connect Tana</button>
+    <button class="btn secondary" id="tanaDisconnectBtn" style="display:none">Disconnect</button>
+    <div class="toggle-row"><span>Send each brew to Tana automatically when I save it</span><input type="checkbox" id="autoSend" checked></div>
+  </div>
+  <details>
+    <summary>Advanced: connect with a Tana token instead</summary>
+    <div class="card">
+      <div class="helper">Only needed if Connect Tana doesn’t work. In Tana: profile menu (top right) → API tokens → <b>Personal Tokens</b> → Create token → Copy, then paste it here once. A Personal Token does everything (beans + sending). A Workspace Token (API tokens → Workspace Tokens → “Keith Grant”) also works, but only for sending brews.</div>
+      <label>Tana API token</label>
+      <input type="password" id="tanaTokenInput" placeholder="Paste token" autocomplete="off">
+      <button class="btn secondary" id="saveTokenBtn">Save token</button>
+    </div>
+  </details>
+  <details>
+    <summary>Backup file (optional)</summary>
+    <div class="card">
+      <button class="btn secondary" id="exportBtn">Save a backup</button>
+      <label style="margin-top:16px">Restore a backup</label>
+      <input type="file" id="importFile" accept=".json,application/json">
+    </div>
+  </details>
+</div>
+
+<nav class="tabs">
+  <button class="tab active" data-tab="brew">Brew</button>
+  <button class="tab" data-tab="history">History</button>
+  <button class="tab" data-tab="beans">Beans</button>
+  <button class="tab" data-tab="tana">Tana</button>
+</nav>
+
+<div class="modal-overlay" id="ratingModal">
+  <div class="modal">
+    <h3>How was it?</h3>
+    <div class="helper" id="finishSummary"></div>
+    <label>Rating</label>
+    <select id="rating">
+      <option value="0">Skip</option>
+      <option value="1">1 ★</option>
+      <option value="2">2 ★★</option>
+      <option value="3">3 ★★★</option>
+      <option value="4">4 ★★★★</option>
+      <option value="5">5 ★★★★★</option>
+    </select>
+    <label>Sweetness</label><input id="tasteSweet" placeholder="e.g. high, balanced">
+    <label>Acidity</label><input id="tasteAcid" placeholder="e.g. bright, soft">
+    <label>Bitterness</label><input id="tasteBitter" placeholder="e.g. none, light">
+    <label>Body</label><input id="tasteBody" placeholder="e.g. juicy, silky">
+    <label>Notes</label><textarea id="notes" rows="3" style="width:100%; background:var(--surface2); color:var(--text); border:1px solid var(--border); border-radius:10px; padding:12px; font-size:16px;"></textarea>
+    <button class="btn" id="saveRating">Save Brew</button>
+    <button class="btn secondary" id="skipRating">Discard</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const STORAGE_KEY = 'bloomflow-data';
+const TANA_KEY = 'bloomflow-tana';          // connection settings kept apart from brew data (never in backups)
+const TZ = 'America/Chicago';
+
+// ---- Tana workspace "Keith Grant" (ids read from Tana on 2026-11-23) ----
+const TANA = {
+  base: 'https://app.tana.inc',
+  mcp: 'https://app.tana.inc/mcp',
+  inputApi: 'https://europe-west1-tagr-prod.cloudfunctions.net/addToNodeV2',
+  workspace: 'rqzIB8v8RSef',
+  coffeeNode: 'kLK70Olh-6pO',
+  beanTag: 'ML5NmrpX02mF',
+  brewTag: '43pOdGDQsugk',
+  f: { date:'UXmb2FcQRV4H', beans:'4FI-SULSJkzY', method:'pKg-UiDeO2Fg', coffee:'M3kezbXiau3l', water:'AViUo9VHdxMg',
+       temp:'V3NrFDKGoz9Z', grind:'E3oXf0gtNz9N', time:'biVgi5eEIJm8', pouring:'47TEy4aH3JyN', rating:'wctRF0o6Eit-', summary:'Axzy4iiYXOdf' },
+  bf: { roaster:'jQzwS1QFhCdI', origin:'Kpx7gXluPYf9', process:'hX4Q6MEYMVZc', roastDate:'jGREE8GF8DyG', expected:'641wTigtCr6X', status:'aoMaWX20jgSy' }
+};
+// Beans logged in Tana as of 2026-11-23; replaced by a live read once Tana is connected.
+const TANA_SNAPSHOT = [
+  {tanaId:'td6fW_A0zwHA', name:'Dunn Brothers — Papua New Guinea Western Highlands', roaster:'Dunn Brothers Coffee', origin:'Papua New Guinea — Western Highlands', process:'Washed', roastDate:'2026-11-16', expected:'Earth, chocolate & caramel; full and buttery body; medium roast', status:'Tasted', coffee:20, ratio:15, temp:205, grind:9.1},
+  {tanaId:'-qti3mpH48AG', name:'Dunn Brothers — Holiday Blend', roaster:'Dunn Brothers Coffee', origin:'Ethiopia and Costa Rica', process:'Blend', roastDate:'2026-11-18', expected:'Chocolate, cherry, orange zest & nutmeg; medium-light roast', status:'Not yet tasted', coffee:20, ratio:16, temp:205, grind:9},
+  {tanaId:'nBgG0Bsf1eZq', name:'Onyx Tropical Weather', roaster:'Onyx Coffee Lab', origin:'Ethiopia', process:'Washed + natural blend', roastDate:'2026-11-02', expected:'Fruit-forward, sweet, and complex', status:'Tasted', coffee:20, ratio:16, temp:205, grind:9}
+];
+const RECIPES = {
+  '46': {label:'4:6 · Kasuya', tana:'V60 Switch — 4:6', note:'Valve open the whole time. Two pours set sweetness/acidity, the rest set strength.'},
+  'hoffmann-classic': {label:'Hoffmann · Classic', tana:'V60 Switch — Hoffmann Classic', note:'Hoffmann’s Ultimate V60, valve open: 2× bloom to 0:45, 60% by 1:15, 100% by 1:45, stir + swirl, drain by ~3:30.'},
+  'hoffmann-one-cup': {label:'Hoffmann · Better 1 Cup', tana:'V60 Switch — Hoffmann Better 1 Cup', note:'Valve open: 2× bloom, then four equal pulses with 10 s pauses.'},
+  'switch-hybrid': {label:'Switch Hybrid', tana:'V60 Switch — hybrid', note:'Tetsu Kasuya–style hybrid at one temperature: two open-valve pours (20% + 20%), close the valve at 1:15 and fill, steep, open at 1:45 to drain (~3:00–3:30).'}
+};
+const DEFAULT_DATA = {
+  beans: [
+    {id:"onyx",name:"Onyx · Tropical Weather",origin:"Ethiopia · washed + natural",coffee:20,ratio:15,temp:212,grind:8.1,firstSplit:42,strengthPours:3,pourSeconds:13},
+    {id:"ethiopia",name:"Ethiopia · Guji",origin:"Guji · natural",coffee:20,ratio:15,temp:202,grind:10,firstSplit:42,strengthPours:3},
+    {id:"house",name:"House Blend",origin:"Medium roast",coffee:20,ratio:15,temp:205,grind:9,firstSplit:42,strengthPours:3}
+  ],
+  history: []
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const decodeHtml = s => { const t = document.createElement('textarea'); t.innerHTML = s || ''; return t.value; };
+const normName = s => String(s || '').toLowerCase().replace(/&amp;/g,'&').replace(/[^a-z0-9]/g, '');
+
+// ---- data load + safe migration (same key, nothing dropped) ----
+let data;
+try {
+  const stored = localStorage.getItem(STORAGE_KEY);
+  data = stored ? JSON.parse(stored) : clone(DEFAULT_DATA);
+  if (!data || typeof data !== 'object') data = clone(DEFAULT_DATA);
+  if (!Array.isArray(data.beans) || !data.beans.length) data.beans = clone(DEFAULT_DATA.beans);
+  if (!Array.isArray(data.history)) data.history = [];
+} catch (e) { data = clone(DEFAULT_DATA); }
+if (!Array.isArray(data.dismissedTanaIds)) data.dismissedTanaIds = [];
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+
+function mergeTanaBean(tb, opts) {
+  opts = opts || {};
+  if (data.dismissedTanaIds.includes(tb.tanaId) && !opts.force) return null;
+  let b = data.beans.find(x => x.tanaId === tb.tanaId);
+  if (!b) {
+    const n = normName(tb.name);
+    b = data.beans.find(x => !x.tanaId && (normName(x.name) === n || (n && normName(x.name).length > 6 && n.includes(normName(x.name)))));
+  }
+  const meta = {tanaId:tb.tanaId, name:tb.name, roaster:tb.roaster || '', origin:tb.origin || '', process:tb.process || '', roastDate:tb.roastDate || '', expected:tb.expected || '', status:tb.status || ''};
+  if (b) { Object.assign(b, meta); }
+  else {
+    b = Object.assign({id:'tana-' + tb.tanaId, coffee:tb.coffee || 20, ratio:tb.ratio || 15, temp:tb.temp || 205, grind:tb.grind || 9, firstSplit:42, strengthPours:3, pourSeconds:13}, meta);
+    data.beans.push(b);
+  }
+  return b;
+}
+if (data.tanaSeed !== 1) { TANA_SNAPSHOT.forEach(tb => mergeTanaBean(tb)); data.tanaSeed = 1; save(); }
+function sortedBeans() {
+  return data.beans.slice().sort((a, b) => {
+    if (!!a.tanaId !== !!b.tanaId) return a.tanaId ? -1 : 1;
+    return String(b.roastDate || '').localeCompare(String(a.roastDate || ''));
+  });
+}
+
+// ---- Tana settings ----
+function loadTana() { try { return JSON.parse(localStorage.getItem(TANA_KEY)) || {}; } catch (e) { return {}; } }
+function saveTana(s) { localStorage.setItem(TANA_KEY, JSON.stringify(s)); }
+let tana = loadTana();
+if (tana.autoSend === undefined) { tana.autoSend = true; saveTana(tana); }
+const tanaConnected = () => !!(tana.accessToken || tana.refreshToken || tana.pat);
+const canSend = () => tanaConnected() || !!tana.inputToken;
+
+// ---- formatting ----
+function formatTime(sec) { const m = Math.floor(sec / 60), s = Math.floor(sec % 60); return m + ':' + String(s).padStart(2, '0'); }
+function ctParts(iso) {
+  const d = new Date(iso);
+  const p = {};
+  new Intl.DateTimeFormat('en-US', {timeZone:TZ, year:'numeric', month:'2-digit', day:'2-digit', weekday:'short', hour:'numeric', minute:'2-digit', hour12:true})
+    .formatToParts(d).forEach(x => p[x.type] = x.value);
+  const mon = new Intl.DateTimeFormat('en-US', {timeZone:TZ, month:'short'}).format(d);
+  return {ymd: p.year + '-' + p.month + '-' + p.day, label: p.weekday + ' ' + (+p.day) + ' ' + mon, time: p.hour + ':' + p.minute + ' ' + p.dayPeriod};
+}
+function fmtRoast(ymd) {
+  if (!ymd) return '';
+  const d = new Date(ymd + 'T12:00:00');
+  return isNaN(d) ? ymd : d.toLocaleDateString('en-US', {month:'short', day:'numeric'});
+}
+function toast(msg, isError, ms) {
+  const t = $('toast'); t.textContent = msg; t.className = 'toast' + (isError ? ' error' : ''); t.style.display = 'block';
+  clearTimeout(toast._t); toast._t = setTimeout(() => t.style.display = 'none', ms || 4500);
+}
+
+// ---- recipes / steps ----
+let curRatio = 15;
+let timerInterval = null, elapsed = 0, steps = [], currentStep = -1, brewing = false, startedAt = null;
+function pouringSummary(method, coffee, water, firstSplit, strengthPours, pourSec) {
+  if (method === '46') return '4:6 — first 40% in two pours (' + firstSplit + '% / ' + (100 - firstSplit) + '%), then ' + strengthPours + ' strength pour' + (strengthPours > 1 ? 's' : '') + '; ' + pourSec + ' s pulses; valve open';
+  if (method === 'hoffmann-classic') return Math.round(coffee * 2) + ' g bloom to 0:45, to ' + Math.round(water * 0.6) + ' g by 1:15, to ' + Math.round(water) + ' g by 1:45, stir + swirl; valve open';
+  if (method === 'hoffmann-one-cup') return '2× bloom, then four pulses with 10-second pauses; valve open';
+  if (method === 'switch-hybrid') return 'Valve open: ' + Math.round(water * 0.2) + ' g, then to ' + Math.round(water * 0.4) + ' g by 0:30; close at 1:15 and fill to ' + Math.round(water) + ' g; open at 1:45';
+  return '';
+}
+function generateSteps() {
+  const coffee = +$('coffee').value || 20;
+  const water = +$('water').value || 300;
+  const pourSec = +$('pourSeconds').value || 13;
+  const method = $('recipeSelect').value;
+  const firstSplit = +$('firstSplit').value || 42;
+  const strengthPours = +$('strengthPours').value || 3;
+  steps = [];
+  if (method === '46') {
+    const first40 = water * 0.4;
+    const p1 = first40 * (firstSplit / 100);
+    const p2 = first40 - p1;
+    const sp = (water - first40) / strengthPours;
+    let target = 0;
+    steps.push({title:'Pour 1', instruction:'Add ' + p1.toFixed(0) + ' g over ' + pourSec + ' s.', target: target += p1, valve:'open', type:'pour', duration:pourSec});
+    steps.push({title:'Bloom', instruction:'Let it bloom ~35 s.', target, valve:'open', type:'wait', duration:35});
+    steps.push({title:'Pour 2', instruction:'Add ' + p2.toFixed(0) + ' g over ' + pourSec + ' s.', target: target += p2, valve:'open', type:'pour', duration:pourSec});
+    steps.push({title:'Drawdown', instruction:'Wait for the bed to drain.', target, valve:'open', type:'wait'});
+    for (let i = 0; i < strengthPours; i++) {
+      steps.push({title:'Pour ' + (i + 3), instruction:'Add ' + sp.toFixed(0) + ' g over ' + pourSec + ' s.', target: target += sp, valve:'open', type:'pour', duration:pourSec});
+      if (i < strengthPours - 1) steps.push({title:'Drawdown', instruction:'Wait for the bed to drain.', target, valve:'open', type:'wait'});
+    }
+    steps.push({title:'Final drawdown', instruction:'Stop when the bed drains.', target: water, valve:'open', type:'wait'});
+  } else if (method === 'hoffmann-one-cup') {
+    const bloom = coffee * 2;
+    const pulse = (water - bloom) / 4;
+    let t = 0;
+    steps.push({title:'Bloom', instruction:'Pour ' + bloom.toFixed(0) + ' g, swirl.', target: t += bloom, valve:'open', type:'pour', duration:pourSec});
+    steps.push({title:'Bloom rest', instruction:'Until 0:45.', target: t, valve:'open', type:'wait', until:45});
+    for (let i = 0; i < 4; i++) {
+      steps.push({title:'Pour ' + (i + 1), instruction:'Up to ' + (t + pulse).toFixed(0) + ' g.', target: t += pulse, valve:'open', type:'pour', duration:pourSec});
+      if (i < 3) steps.push({title:'Pause', instruction:'10 s.', target: t, valve:'open', type:'wait', duration:10});
+    }
+    steps.push({title:'Final drawdown', instruction:'~3:00 guide.', target: water, valve:'open', type:'wait'});
+  } else if (method === 'hoffmann-classic') {
+    const bloom = coffee * 2;
+    steps.push({title:'Bloom', instruction:'Pour ' + bloom.toFixed(0) + ' g, then swirl so every ground is wet.', target: bloom, valve:'open', type:'pour', duration:Math.max(pourSec, 10)});
+    steps.push({title:'Bloom rest', instruction:'Let it bloom until 0:45.', target: bloom, valve:'open', type:'wait', until:45});
+    steps.push({title:'Main pour 1', instruction:'Pour steadily to ' + (water * 0.6).toFixed(0) + ' g by 1:15.', target: water * 0.6, valve:'open', type:'pour', until:75});
+    steps.push({title:'Main pour 2', instruction:'Pour a bit slower to ' + water.toFixed(0) + ' g by 1:45.', target: water, valve:'open', type:'pour', until:105});
+    steps.push({title:'Stir + swirl', instruction:'Stir once clockwise, once counter-clockwise, then give the brewer a gentle swirl.', target: water, valve:'open', type:'wait', duration:10});
+    steps.push({title:'Drawdown', instruction:'Let it drain. Aim to finish around 3:00–3:30; tap Finish when the bed is dry.', target: water, valve:'open', type:'wait'});
+  } else if (method === 'switch-hybrid') {
+    const p1 = water * 0.2, p2 = water * 0.4;
+    steps.push({title:'Pour 1', instruction:'Valve open. Pour ' + p1.toFixed(0) + ' g, swirl gently.', target: p1, valve:'open', type:'pour', duration:pourSec});
+    steps.push({title:'Bloom', instruction:'Let it drip until 0:30.', target: p1, valve:'open', type:'wait', until:30});
+    steps.push({title:'Pour 2', instruction:'Valve open. Pour to ' + p2.toFixed(0) + ' g.', target: p2, valve:'open', type:'pour', duration:pourSec});
+    steps.push({title:'Drain', instruction:'Let it drip until 1:15.', target: p2, valve:'open', type:'wait', until:75});
+    steps.push({title:'Close valve + fill', instruction:'Close the valve, then pour to ' + water.toFixed(0) + ' g.', target: water, valve:'closed', type:'pour', duration:Math.max(pourSec, 15)});
+    steps.push({title:'Steep', instruction:'Valve closed. Steep until 1:45.', target: water, valve:'closed', type:'wait', until:105});
+    steps.push({title:'Open valve', instruction:'Open the valve and let it drain. Aim to finish ~3:00–3:30; tap Finish when it’s dry.', target: water, valve:'open', type:'wait'});
+  } else {
+    steps.push({title:'Pour', instruction:'Pour to ' + water + ' g.', target: water, valve:'open', type:'pour', duration:60});
+    steps.push({title:'Drawdown', instruction:'Wait for drain.', target: water, valve:'open', type:'wait'});
+  }
+  const r = RECIPES[method];
+  $('recipeNote').textContent = r ? r.note : '';
+  $('fourSixControls').style.display = method === '46' ? 'block' : 'none';
+  const preview = $('stepsPreview');
+  if (preview) preview.innerHTML = steps.map((s, i) =>
+    '<div class="preview-step">' + (i + 1) + '. ' + esc(s.title) + ' → ' + Math.round(s.target) + ' g' +
+    (s.until ? ' <span class="t">by ' + formatTime(s.until) + '</span>' : '') +
+    (s.valve === 'closed' ? ' <span class="valve closed">closed</span>' : '') + '</div>').join('');
+}
+function stepLength(s) { return s.until ? Math.max(1, s.until - (s.start || 0)) : s.duration; }
+function startBrew() {
+  if (brewing) return;
+  generateSteps();
+  brewing = true; elapsed = 0; currentStep = 0; startedAt = new Date().toISOString();
+  $('setupArea').style.display = 'none';
+  $('brewArea').style.display = 'flex';
+  if (steps[0]) steps[0].start = 0;
+  highlightStep();
+  timerInterval = setInterval(() => {
+    elapsed++;
+    updateTimer();
+    const s = steps[currentStep];
+    if (!s) return;
+    const stepElapsed = elapsed - (s.start || 0);
+    const len = stepLength(s);
+    if (len) {
+      const remain = Math.max(0, len - stepElapsed);
+      $('pourTimer').textContent = s.type === 'pour' ? remain + 's pour' : remain + 's';
+      const ring = $('progressRing');
+      ring.style.strokeDashoffset = 628 * (1 - Math.min(1, stepElapsed / len));
+      ring.style.stroke = s.type === 'pour' ? '#3b82f6' : '#f5c542';
+    }
+    if (s.until && elapsed >= s.until) nextStep();
+    else if (!s.until && s.duration && stepElapsed >= s.duration) nextStep();
+  }, 1000);
+}
+function nextStep() {
+  if (!brewing) return;
+  if (currentStep < steps.length - 1) {
+    currentStep++;
+    if (steps[currentStep]) steps[currentStep].start = elapsed;
+    highlightStep();
+  } else finishBrew();
+}
+function highlightStep() {
+  const s = steps[currentStep];
+  if (!s) return;
+  $('currentTitle').textContent = s.title;
+  $('currentInstruction').textContent = s.instruction;
+  $('scaleTarget').textContent = Math.round(s.target) + ' g';
+  $('stepProgress').textContent = 'Step ' + (currentStep + 1) + ' / ' + steps.length;
+  const vb = $('valveBanner');
+  vb.className = 'valve-banner ' + (s.valve === 'closed' ? 'closed' : 'open');
+  vb.textContent = s.valve === 'closed' ? 'Valve closed' : 'Valve open';
+  const pt = $('pourTimer'), ring = $('progressRing');
+  const len = stepLength(s);
+  if (len) {
+    pt.textContent = s.type === 'pour' ? len + 's pour' : len + 's';
+    ring.style.strokeDashoffset = 628;
+    ring.style.stroke = s.type === 'pour' ? '#3b82f6' : '#f5c542';
+  } else { pt.textContent = ''; ring.style.strokeDashoffset = 0; ring.style.stroke = '#666'; }
+  $('nextBtn').style.display = 'block';
+  $('nextBtn').textContent = (currentStep === steps.length - 1) ? 'Finish' : 'Next';
+  updateTimer();
+}
+function updateTimer() { $('timer').textContent = formatTime(elapsed); }
+function finishBrew() {
+  clearInterval(timerInterval);
+  brewing = false;
+  $('finishSummary').textContent = 'Total time ' + formatTime(elapsed) + ' · ' + (RECIPES[$('recipeSelect').value] || {}).label;
+  $('saveRating').textContent = (canSend() && tana.autoSend) ? 'Save & send to Tana' : 'Save Brew';
+  $('ratingModal').style.display = 'flex';
+}
+function resetBrew() {
+  clearInterval(timerInterval);
+  brewing = false; elapsed = 0; currentStep = -1;
+  $('timer').textContent = '0:00';
+  $('scaleTarget').textContent = '— g';
+  $('setupArea').style.display = 'block';
+  $('brewArea').style.display = 'none';
+  generateSteps();
+}
+function clearRatingForm() {
+  $('rating').value = '0';
+  ['tasteSweet','tasteAcid','tasteBitter','tasteBody','notes'].forEach(id => $(id).value = '');
+}
+$('saveRating').onclick = async () => {
+  const bean = data.beans.find(b => b.id === $('beanSelect').value);
+  const method = $('recipeSelect').value;
+  const entry = {
+    id: Date.now(),
+    date: startedAt || new Date().toISOString(),
+    bean: bean ? bean.name : 'Unknown',
+    beanId: bean ? bean.id : null,
+    tanaBeanId: bean && bean.tanaId ? bean.tanaId : null,
+    coffee: +$('coffee').value,
+    water: +$('water').value,
+    temp: +$('temp').value,
+    grind: +$('grind').value,
+    firstSplit: +$('firstSplit').value,
+    strengthPours: +$('strengthPours').value,
+    pourSeconds: +$('pourSeconds').value,
+    method,
+    duration: elapsed,
+    rating: +$('rating').value || 0,
+    notes: $('notes').value || '',
+    tastes: {
+      Sweetness: $('tasteSweet').value || '—',
+      Acidity: $('tasteAcid').value || '—',
+      Bitterness: $('tasteBitter').value || '—',
+      Body: $('tasteBody').value || '—'
+    }
+  };
+  data.history.push(entry);
+  if (bean) {   // remember what worked for this bean
+    Object.assign(bean, {coffee: entry.coffee, ratio: +(entry.water / entry.coffee).toFixed(2), temp: entry.temp, grind: entry.grind, pourSeconds: entry.pourSeconds, firstSplit: entry.firstSplit, strengthPours: entry.strengthPours});
+  }
+  save();
+  $('ratingModal').style.display = 'none';
+  clearRatingForm();
+  resetBrew();
+  renderHistory();
+  if (canSend() && tana.autoSend) { toast('Brew saved. Sending to Tana…'); await sendEntry(entry.id); }
+  else if (!canSend()) toast('Brew saved. Connect Tana (Tana tab) to send brews automatically.');
+  else toast('Brew saved.');
+};
+$('skipRating').onclick = () => {
+  if (!confirm('Discard this brew without saving?')) return;
+  $('ratingModal').style.display = 'none';
+  clearRatingForm();
+  resetBrew();
+};
+
+// ---- beans UI ----
+function populateBeans() {
+  const sel = $('beanSelect');
+  const keep = sel.value || data.lastBeanId;
+  sel.innerHTML = sortedBeans().map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + (b.roastDate ? ' · roasted ' + esc(fmtRoast(b.roastDate)) : '') + '</option>').join('');
+  if (keep && data.beans.some(b => b.id === keep)) sel.value = keep;
+  const grind = $('grind');
+  if (!grind.options.length) {
+    let html = '';
+    for (let i = 1; i <= 40; i++) [0, 0.1, 0.2].forEach(d => { const v = (i + d).toFixed(1); html += '<option value="' + v + '">' + v + '</option>'; });
+    grind.innerHTML = html;
+  }
+}
+function setGrind(v) {
+  const g = $('grind'), val = (+v || 9).toFixed(1);
+  if (![...g.options].some(o => o.value === val)) g.insertAdjacentHTML('beforeend', '<option value="' + val + '">' + val + '</option>');
+  g.value = val;
+}
+function loadBean() {
+  const b = data.beans.find(x => x.id === $('beanSelect').value);
+  if (!b) return;
+  data.lastBeanId = b.id; save();
+  $('coffee').value = b.coffee || 20;
+  curRatio = +b.ratio || 15;
+  $('water').value = Math.round((b.coffee || 20) * curRatio);
+  $('temp').value = b.temp || 205;
+  setGrind(b.grind || 9);
+  $('pourSeconds').value = b.pourSeconds || 13;
+  $('firstSplit').value = b.firstSplit || 42;
+  $('strengthPours').value = b.strengthPours || 3;
+  $('beanInfo').textContent = [b.roaster, b.origin, b.process, b.status].filter(Boolean).join(' · ');
+  updateRatio();
+}
+function updateRatio() {
+  const c = +$('coffee').value || 20, w = +$('water').value || 300;
+  $('ratioDisplay').textContent = '1:' + (w / c).toFixed(1);
+  $('splitVal').textContent = $('firstSplit').value;
+  generateSteps();
+}
+function renderBeans() {
+  $('beanSyncNote').textContent = tanaConnected()
+    ? (data.beansSyncedAt ? 'From your Tana #Bean Profile nodes · updated ' + new Date(data.beansSyncedAt).toLocaleString('en-US', {timeZone:TZ, month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' CT' : 'Connected to Tana.')
+    : 'Showing the beans in your Tana as of Nov 23. Connect Tana (Tana tab) to keep this list in sync automatically.';
+  $('refreshBeansBtn').style.display = tanaConnected() ? 'block' : 'none';
+  $('beanList').innerHTML = sortedBeans().map(b =>
+    '<div class="history-item"><div style="font-weight:600">' + esc(b.name) + (b.tanaId ? '<span class="pill tana">Tana</span>' : '<span class="pill">this device</span>') + '</div>' +
+    '<div class="hist-meta">' + esc([b.roaster, b.origin, b.process].filter(Boolean).join(' · ')) +
+    (b.roastDate ? '<br>Roasted ' + esc(fmtRoast(b.roastDate)) : '') + (b.status ? ' · ' + esc(b.status) : '') +
+    (b.expected ? '<br>' + esc(b.expected) : '') +
+    '<br>Last used: ' + (b.coffee || 20) + ' g · 1:' + (+(b.ratio || 15)).toFixed(1) + ' · ' + (b.temp || 205) + '°F · grind ' + (+(b.grind || 9)).toFixed(1) + '</div>' +
+    '<div class="hist-actions"><button class="btn small secondary" data-delbean="' + esc(b.id) + '">Remove</button></div></div>').join('');
+}
+$('beanList').addEventListener('click', e => {
+  const id = e.target.getAttribute('data-delbean');
+  if (!id) return;
+  const b = data.beans.find(x => x.id === id);
+  if (!b || !confirm('Remove “' + b.name + '” from this app? (Nothing in Tana is changed.)')) return;
+  if (data.beans.length <= 1) { toast('Keep at least one bean.', true); return; }
+  if (b.tanaId) data.dismissedTanaIds.push(b.tanaId);
+  data.beans = data.beans.filter(x => x.id !== id);
+  save(); populateBeans(); loadBean(); renderBeans();
+});
+$('addBeanBtn').onclick = async () => {
+  const name = (prompt('Bean name (e.g. Roaster — Coffee):') || '').trim();
+  if (!name) return;
+  const origin = (prompt('Origin / process (optional):') || '').trim();
+  const b = {id:'bean-' + Date.now(), name, origin, coffee:20, ratio:15, temp:205, grind:9, firstSplit:42, strengthPours:3, pourSeconds:13};
+  data.beans.push(b); save();
+  if (tanaConnected() && confirm('Also add “' + name + '” to Tana as a #Bean Profile under Coffee?')) {
+    try {
+      const paste = '- ' + tp(name) + ' #[[^' + TANA.beanTag + ']]\n' + (origin ? '  - [[^' + TANA.bf.origin + ']]:: ' + tp(origin) + '\n' : '') +
+        '  - [[^' + TANA.bf.status + ']]:: Not yet tasted\n';
+      const res = await mcpTool('import_tana_paste', {parentNodeId: TANA.coffeeNode, content: paste, idempotencyKey: 'bloomflow-bean-' + b.id});
+      const nid = findNodeId(res);
+      if (nid) b.tanaId = nid;
+      save(); toast('Added to Tana.');
+      if (!nid) refreshBeansFromTana(true);
+    } catch (e) { toast('Saved here, but Tana didn’t take it: ' + errMsg(e), true, 7000); }
+  }
+  populateBeans(); $('beanSelect').value = b.id; loadBean(); renderBeans();
+};
+$('refreshBeansBtn').onclick = () => refreshBeansFromTana(false);
+
+// ---- history UI ----
+function methodLabel(m) { return (RECIPES[m] || {}).label || m || ''; }
+function renderHistory() {
+  const list = data.history.slice().sort((a, b) => new Date(b.date) - new Date(a.date));
+  if (!list.length) { $('historyList').innerHTML = '<div class="helper">No brews yet on this device.</div>'; return; }
+  $('historyList').innerHTML = list.map(h => {
+    const p = ctParts(h.date);
+    const t = h.tastes ? Object.entries(h.tastes).filter(([k, v]) => v && v !== '—').map(([k, v]) => k + ': ' + v).join(' · ') : '';
+    const sent = !!h.tanaSentAt;
+    return '<div class="history-item"><div style="font-weight:600">' + esc(h.bean) + (sent ? '<span class="pill ok">In Tana ✓</span>' : '') + '</div>' +
+      '<div class="hist-meta">' + esc(p.label + ', ' + p.time) + ' CT · ' + esc(methodLabel(h.method)) + '<br>' +
+      h.coffee + ' g · ' + h.water + ' g · 1:' + (h.water / h.coffee).toFixed(1) + ' · ' + h.temp + '°F · grind ' + (+h.grind).toFixed(1) + ' · ' + formatTime(h.duration || 0) +
+      (h.rating ? '<br><span class="stars">' + '★'.repeat(h.rating) + '</span>' : '') +
+      (t ? '<br>' + esc(t) : '') + (h.notes ? '<br>' + esc(h.notes) : '') + '</div>' +
+      '<div class="hist-actions"><button class="btn small ' + (sent ? 'secondary' : '') + '" data-send="' + h.id + '">' + (sent ? 'Send again' : 'Send to Tana') + '</button></div></div>';
+  }).join('');
+}
+$('historyList').addEventListener('click', async e => {
+  const id = e.target.getAttribute('data-send');
+  if (!id) return;
+  const h = data.history.find(x => String(x.id) === id);
+  if (!h) return;
+  if (h.tanaSentAt && !confirm('This brew is already in Tana. Send another copy?')) return;
+  if (!canSend()) {
+    if (confirm('Connect Tana first? It takes one sign-in, and this brew will be sent right after.')) { tana.pendingSendId = h.id; saveTana(tana); tanaConnect(); }
+    return;
+  }
+  e.target.disabled = true; e.target.textContent = 'Sending…';
+  await sendEntry(h.id, !!h.tanaSentAt);
+});
+
+// ---- Tana: building the #Brew node ----
+function tp(s) {   // make free text safe for Tana Paste
+  return String(s || '').replace(/[\r\n]+/g, ' ').replace(/::/g, ':').replace(/#/g, '＃').replace(/\[\[/g, '[ [').replace(/\]\]/g, '] ]').replace(/^\s*-\s/, '– ').trim();
+}
+function brewFacts(h) {
+  const p = ctParts(h.date);
+  const r = RECIPES[h.method] || {label: h.method || 'Brew', tana: 'V60 Switch'};
+  const tastes = h.tastes ? Object.entries(h.tastes).filter(([k, v]) => v && v !== '—') : [];
+  const summary = [tastes.map(([k, v]) => k + ' ' + v).join(', '), h.notes].filter(Boolean).join('. ');
+  return {
+    name: 'Brew & tasting — ' + p.label + ', ' + p.time + ' — ' + r.label,
+    ymd: p.ymd, time: p.time, method: r.tana,
+    coffee: h.coffee, water: h.water, ratio: '1:' + (h.water / h.coffee).toFixed(1), temp: h.temp,
+    grind: 'OXO ' + (+h.grind).toFixed(1), total: formatTime(h.duration || 0),
+    pouring: pouringSummary(h.method, h.coffee, h.water, h.firstSplit || 42, h.strengthPours || 3, h.pourSeconds || 13),
+    rating: h.rating || 0, summary: summary.slice(0, 900), tastes, notes: String(h.notes || '').slice(0, 1500),
+    beanTanaId: h.tanaBeanId || ((data.beans.find(b => b.id === h.beanId) || {}).tanaId) || null, beanName: h.bean
+  };
+}
+function brewPaste(h) {
+  const f = brewFacts(h), F = TANA.f, L = [];
+  L.push('- ' + tp(f.name) + ' #[[^' + TANA.brewTag + ']]');
+  L.push('  - [[^' + F.date + ']]:: [[date:' + f.ymd + ']]');
+  if (f.beanTanaId) L.push('  - [[^' + F.beans + ']]:: [[^' + f.beanTanaId + ']]');
+  L.push('  - [[^' + F.method + ']]:: ' + tp(f.method));
+  L.push('  - [[^' + F.coffee + ']]:: ' + f.coffee);
+  L.push('  - [[^' + F.water + ']]:: ' + f.water);
+  L.push('  - [[^' + F.temp + ']]:: ' + f.temp);
+  L.push('  - [[^' + F.grind + ']]:: ' + tp(f.grind));
+  L.push('  - [[^' + F.time + ']]:: ' + f.total);
+  if (f.pouring) L.push('  - [[^' + F.pouring + ']]:: ' + tp(f.pouring));
+  if (f.rating) L.push('  - [[^' + F.rating + ']]:: ' + f.rating);
+  if (f.summary) L.push('  - [[^' + F.summary + ']]:: ' + tp(f.summary));
+  L.push('  - Brewed ' + tp(f.time) + ' CT · ratio ' + f.ratio + (f.beanTanaId ? '' : ' · bean: ' + tp(f.beanName)) + ' · sent from Bloom Flow');
+  if (f.tastes.length || f.notes) {
+    L.push('  - Tasting notes');
+    f.tastes.forEach(([k, v]) => L.push('    - ' + tp(k + ': ' + v)));
+    String(h.notes || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 20).forEach(s => L.push('    - ' + tp(s)));
+  }
+  return L.join('\n');
+}
+function brewInputApiNode(h) {
+  const f = brewFacts(h), F = TANA.f;
+  const field = (id, child) => ({type:'field', attributeId:id, children:[child]});
+  const plain = v => ({name: String(v)});
+  const kids = [field(F.date, {dataType:'date', name:f.ymd})];
+  if (f.beanTanaId) kids.push(field(F.beans, {dataType:'reference', id:f.beanTanaId}));
+  kids.push(field(F.method, plain(f.method)), field(F.coffee, plain(f.coffee)), field(F.water, plain(f.water)), field(F.temp, plain(f.temp)),
+            field(F.grind, plain(f.grind)), field(F.time, plain(f.total)));
+  if (f.pouring) kids.push(field(F.pouring, plain(f.pouring)));
+  if (f.rating) kids.push(field(F.rating, plain(f.rating)));
+  if (f.summary) kids.push(field(F.summary, plain(f.summary.replace(/[\r\n]+/g, ' '))));
+  kids.push(plain('Brewed ' + f.time + ' CT · ratio ' + f.ratio + (f.beanTanaId ? '' : ' · bean: ' + f.beanName) + ' · sent from Bloom Flow'));
+  if (f.tastes.length || f.notes) kids.push({name:'Tasting notes', children: f.tastes.map(([k, v]) => plain(k + ': ' + v)).concat(
+    String(h.notes || '').split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 20).map(plain))});
+  return {name: f.name, supertags:[{id: TANA.brewTag}], children: kids};
+}
+function findNodeId(res) {
+  if (!res) return null;
+  const s = res.structured;
+  if (s) {
+    const cand = s.nodeId || s.id || (Array.isArray(s.nodeIds) && s.nodeIds[0]) || (Array.isArray(s.createdNodes) && s.createdNodes[0] && (s.createdNodes[0].id || s.createdNodes[0].nodeId)) || (Array.isArray(s.nodes) && s.nodes[0] && (s.nodes[0].id || s.nodes[0].nodeId));
+    if (typeof cand === 'string') return cand;
+  }
+  const m = /node-id:\s*([\w-]{6,})/.exec(res.text || '') || /"(?:nodeId|id)"\s*:\s*"([\w-]{6,})"/.exec(res.text || '') || /\(tana:([\w-]{6,})\)/.exec(res.text || '');
+  return m ? m[1] : null;
+}
+let sending = {};
+async function sendEntry(id, isResend) {
+  const h = data.history.find(x => x.id === id || String(x.id) === String(id));
+  if (!h || sending[h.id]) return;
+  sending[h.id] = true;
+  try {
+    let nodeId = null;
+    const parent = brewFacts(h).beanTanaId || TANA.coffeeNode;
+    if (tanaConnected()) {
+      const key = 'bloomflow-brew-' + h.id + (isResend ? '-' + Date.now() : '');
+      const res = await mcpTool('import_tana_paste', {parentNodeId: parent, content: brewPaste(h), idempotencyKey: key});
+      nodeId = findNodeId(res);
+    } else if (tana.inputToken) {
+      nodeId = await inputApiSend(parent, brewInputApiNode(h));
+    } else throw new Error('Tana isn’t connected');
+    h.tanaSentAt = new Date().toISOString();
+    if (nodeId) h.tanaNodeId = nodeId;
+    save(); renderHistory();
+    toast('In Tana ✓  ' + brewFacts(h).name);
+  } catch (e) {
+    renderHistory();
+    toast('Not sent to Tana: ' + errMsg(e) + '. Your brew is saved here; tap Send to Tana in History to retry.', true, 9000);
+  } finally { delete sending[h.id]; }
+}
+async function inputApiSend(target, node) {
+  const r = await fetch(TANA.inputApi, {method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + tana.inputToken},
+    body: JSON.stringify({targetNodeId: target, nodes:[node]})});
+  const txt = await r.text();
+  if (!r.ok) throw new Error('Tana said ' + r.status + (txt ? ' (' + txt.slice(0, 120) + ')' : ''));
+  try { const j = JSON.parse(txt); return (j.children && j.children[0] && j.children[0].nodeId) || null; } catch (e) { return null; }
+}
+const errMsg = e => { const m = (e && (e.message || e.error)) || String(e); return /failed to fetch|networkerror|load failed/i.test(m) ? 'couldn’t reach Tana (check your connection)' : m; };
+
+// ---- Tana: sign-in (OAuth 2.1 + PKCE, public client) ----
+function b64url(bytes) { let s = ''; bytes.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function randStr(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+const redirectUri = () => location.origin + location.pathname;
+async function tanaConnect() {
+  try {
+    const redirect = redirectUri();
+    if (!tana.clientId || tana.clientRedirect !== redirect) {
+      const r = await fetch(TANA.base + '/oauth/register', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({client_name:'Bloom Flow', redirect_uris:[redirect], token_endpoint_auth_method:'none', grant_types:['authorization_code', 'refresh_token'], response_types:['code']})});
+      const j = await r.json();
+      if (!r.ok || !j.client_id) throw new Error('registration failed (' + r.status + ')');
+      tana.clientId = j.client_id; tana.clientRedirect = redirect;
+    }
+    const verifier = randStr(48);
+    const challenge = b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+    tana.pkce = {verifier, state: randStr(16)}; saveTana(tana);
+    const q = new URLSearchParams({response_type:'code', client_id:tana.clientId, redirect_uri:redirect, code_challenge:challenge, code_challenge_method:'S256', state:tana.pkce.state, resource:TANA.mcp});
+    location.href = TANA.base + '/oauth/authorize?' + q.toString();
+  } catch (e) { toast('Couldn’t start Tana sign-in: ' + errMsg(e), true, 8000); }
+}
+async function tokenRequest(params) {
+  const r = await fetch(TANA.base + '/oauth/token', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded'}, body: new URLSearchParams(params).toString()});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error((j.error_description || j.error || ('token error ' + r.status)));
+  tana.accessToken = j.access_token;
+  if (j.refresh_token) tana.refreshToken = j.refresh_token;
+  tana.expiresAt = Date.now() + ((+j.expires_in || 3600) * 1000);
+  saveTana(tana);
+}
+async function handleOAuthReturn() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return;
+  history.replaceState(null, '', redirectUri());
+  if (q.get('error')) { toast('Tana sign-in was cancelled (' + q.get('error') + ').', true, 7000); return; }
+  if (!tana.pkce || q.get('state') !== tana.pkce.state) { toast('Tana sign-in didn’t match; please try Connect Tana again.', true, 7000); return; }
+  try {
+    await tokenRequest({grant_type:'authorization_code', code:q.get('code'), redirect_uri:redirectUri(), client_id:tana.clientId, code_verifier:tana.pkce.verifier, resource:TANA.mcp});
+    delete tana.pkce; saveTana(tana);
+    toast('Tana connected ✓');
+    renderTana(); showTab('tana');
+    await refreshBeansFromTana(true);
+    if (tana.pendingSendId) { const pid = tana.pendingSendId; delete tana.pendingSendId; saveTana(tana); await sendEntry(pid); }
+  } catch (e) { toast('Tana sign-in failed: ' + errMsg(e), true, 8000); }
+}
+async function getAccessToken(forceRefresh) {
+  if (tana.pat) return tana.pat;
+  if (!forceRefresh && tana.accessToken && Date.now() < (tana.expiresAt || 0) - 60000) return tana.accessToken;
+  if (!tana.refreshToken) { if (tana.accessToken && !forceRefresh) return tana.accessToken; throw new Error('Tana sign-in expired — tap Connect Tana'); }
+  try { await tokenRequest({grant_type:'refresh_token', refresh_token:tana.refreshToken, client_id:tana.clientId, resource:TANA.mcp}); }
+  catch (e) { tana.accessToken = null; tana.refreshToken = null; saveTana(tana); renderTana(); throw new Error('Tana sign-in expired — tap Connect Tana in the Tana tab'); }
+  return tana.accessToken;
+}
+
+// ---- Tana: MCP over HTTP ----
+let mcpSession = null, mcpReady = false, mcpProto = '2025-06-18', rpcId = 1;
+async function mcpPost(msg, token) {
+  const headers = {'Content-Type':'application/json', 'Accept':'application/json, text/event-stream', 'Authorization':'Bearer ' + token, 'MCP-Protocol-Version': mcpProto};
+  if (mcpSession) headers['Mcp-Session-Id'] = mcpSession;
+  const r = await fetch(TANA.mcp, {method:'POST', headers, body: JSON.stringify(msg)});
+  const sid = r.headers.get('mcp-session-id'); if (sid) mcpSession = sid;
+  if (r.status === 401) { const e = new Error('unauthorized'); e.auth = true; throw e; }
+  if (r.status === 404 && mcpSession) { mcpSession = null; mcpReady = false; const e = new Error('session expired'); e.retry = true; throw e; }
+  if (r.status === 202 || msg.id === undefined) return null;
+  const ct = r.headers.get('content-type') || '', txt = await r.text();
+  if (!r.ok) throw new Error('Tana said ' + r.status + (txt ? ': ' + txt.slice(0, 160) : ''));
+  if (ct.includes('text/event-stream')) {
+    let found = null;
+    txt.split(/\r?\n/).forEach(line => { if (line.startsWith('data:')) { try { const j = JSON.parse(line.slice(5).trim()); if (j.id === msg.id) found = j; } catch (e) {} } });
+    return found;
+  }
+  return txt ? JSON.parse(txt) : null;
+}
+async function mcpInit(token) {
+  const res = await mcpPost({jsonrpc:'2.0', id: rpcId++, method:'initialize', params:{protocolVersion: mcpProto, capabilities:{}, clientInfo:{name:'Bloom Flow', version:'2.0'}}}, token);
+  if (res && res.result && res.result.protocolVersion) mcpProto = res.result.protocolVersion;
+  await mcpPost({jsonrpc:'2.0', method:'notifications/initialized'}, token);
+  mcpReady = true;
+}
+async function mcpTool(name, args, attempt) {
+  attempt = attempt || 0;
+  let token = await getAccessToken(false);
+  try {
+    if (!mcpReady) await mcpInit(token);
+    const res = await mcpPost({jsonrpc:'2.0', id: rpcId++, method:'tools/call', params:{name, arguments: args}}, token);
+    if (!res) throw new Error('no reply from Tana');
+    if (res.error) throw new Error(res.error.message || 'Tana error');
+    const r = res.result || {};
+    const text = (r.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+    if (r.isError) throw new Error(text.slice(0, 200) || 'Tana error');
+    return {text, structured: r.structuredContent || null};
+  } catch (e) {
+    if (e.auth && tana.pat) throw new Error('Tana didn’t accept the saved token — paste a new one in the Tana tab');
+    if ((e.auth || e.retry) && attempt < 1) {
+      if (e.auth) { mcpReady = false; mcpSession = null; await getAccessToken(true); }
+      return mcpTool(name, args, attempt + 1);
+    }
+    if (e.auth) { tana.accessToken = null; saveTana(tana); renderTana(); throw new Error('Tana sign-in expired — tap Connect Tana'); }
+    throw e;
+  }
+}
+
+// ---- Tana: live bean list ----
+function parseBeanMarkdown(md, fallbackName, structuredName) {
+  const get = label => { const m = new RegExp('\\*\\*' + label + '\\*\\*:\\s*(.+?)\\s*(?:<!--|$)', 'm').exec(md); return m ? decodeHtml(m[1].replace(/\[([^\]]+)\]\(tana:[^)]+\)/g, '$1')).trim() : ''; };
+  let name = decodeHtml(structuredName || '') || decodeHtml(fallbackName || '').replace(/\s+—\s+ordered\s+.*$/i, '').trim();
+  return {name, roaster:get('Roaster'), origin:get('Origin'), process:get('Processing'), roastRaw:get('Roast date'), expected:get('Expected flavor'), status:get('Brew status')};
+}
+function roastToYmd(raw, createdIso) {
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const m = /(\d{1,2})\s+([A-Za-z]{3})(?:\s+(\d{4}))?/.exec(raw);
+  if (!m) return '';
+  const months = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const mo = months[m[2].toLowerCase()]; if (!mo) return '';
+  let y = m[3] ? +m[3] : new Date(createdIso || Date.now()).getFullYear();
+  return y + '-' + String(mo).padStart(2, '0') + '-' + String(m[1]).padStart(2, '0');
+}
+let refreshingBeans = false;
+async function refreshBeansFromTana(quiet) {
+  if (!tanaConnected() || refreshingBeans) return;
+  refreshingBeans = true;
+  if (!quiet) toast('Reading beans from Tana…');
+  try {
+    const sr = await mcpTool('search_nodes', {query:{hasType: TANA.beanTag}, workspaceIds:[TANA.workspace], limit:100});
+    let list = sr.structured && Array.isArray(sr.structured) ? sr.structured : (sr.structured && Array.isArray(sr.structured.results) ? sr.structured.results : null);
+    if (!list) { try { list = JSON.parse(sr.text); } catch (e) { list = []; } }
+    list = (Array.isArray(list) ? list : []).filter(n => n && n.id && !n.inTrash);
+    let n = 0;
+    for (const node of list) {
+      let info = parseBeanMarkdown('', node.name, null);
+      try {
+        const rn = await mcpTool('read_node', {nodeId: node.id, maxDepth: 1});
+        const md = (rn.structured && rn.structured.markdown) || rn.text || '';
+        info = parseBeanMarkdown(md, node.name, rn.structured && rn.structured.name);
+      } catch (e) {}
+      mergeTanaBean({tanaId: node.id, name: info.name || node.name, roaster: info.roaster, origin: info.origin, process: info.process,
+        roastDate: roastToYmd(info.roastRaw, node.created), expected: info.expected, status: info.status});
+      n++;
+    }
+    data.beansSyncedAt = new Date().toISOString(); save();
+    populateBeans(); renderBeans();
+    if (!brewing) loadBean();
+    if (!quiet) toast('Beans updated from Tana (' + n + ').');
+  } catch (e) {
+    if (!quiet) toast('Couldn’t read beans from Tana: ' + errMsg(e), true, 8000);
+  } finally { refreshingBeans = false; }
+}
+
+// ---- Tana tab ----
+function renderTana() {
+  const st = $('tanaStatus');
+  if (tanaConnected()) st.innerHTML = '<span style="color:var(--success)">● Connected</span> to Tana (workspace Keith Grant)';
+  if (tanaConnected() && tana.pat) st.innerHTML = '<span style="color:var(--success)">● Connected</span> to Tana with your personal token';
+  else if (tana.inputToken) st.innerHTML = '<span style="color:var(--accent)">● Sending with an API token</span> (beans won’t sync)';
+  else st.textContent = 'Not connected';
+  $('tanaConnectBtn').style.display = tanaConnected() ? 'none' : 'block';
+  $('tanaDisconnectBtn').style.display = (tanaConnected() || tana.inputToken) ? 'block' : 'none';
+  $('autoSend').checked = tana.autoSend !== false;
+  $('tanaTokenInput').value = (tana.inputToken || tana.pat) ? '••••••••' : '';
+}
+$('tanaConnectBtn').onclick = tanaConnect;
+$('tanaDisconnectBtn').onclick = () => {
+  if (!confirm('Disconnect Tana on this device?')) return;
+  ['accessToken', 'refreshToken', 'expiresAt', 'inputToken', 'pat', 'pkce'].forEach(k => delete tana[k]);
+  saveTana(tana); mcpReady = false; mcpSession = null; renderTana(); renderBeans();
+};
+$('autoSend').onchange = () => { tana.autoSend = $('autoSend').checked; saveTana(tana); };
+$('saveTokenBtn').onclick = async () => {
+  const v = $('tanaTokenInput').value.trim();
+  if (!v || v === '••••••••') { toast('Paste the token first.', true); return; }
+  toast('Checking the token with Tana…');
+  // 1) Personal token: full access (beans + sending) through Tana's hosted MCP
+  const saved = {pat: tana.pat, inputToken: tana.inputToken};
+  tana.pat = v; delete tana.inputToken; mcpReady = false; mcpSession = null;
+  try {
+    await mcpTool('search_nodes', {query:{hasType: TANA.beanTag}, workspaceIds:[TANA.workspace], limit:1});
+    saveTana(tana); renderTana(); toast('Connected to Tana ✓'); refreshBeansFromTana(true); return;
+  } catch (e) { delete tana.pat; mcpReady = false; mcpSession = null; }
+  // 2) Workspace (Input API) token: sending only
+  try {
+    const r = await fetch(TANA.inputApi, {method:'POST', headers:{'Content-Type':'application/json', 'Authorization':'Bearer ' + v}, body: JSON.stringify({targetNodeId:'INBOX', nodes:[]})});
+    if (r.status === 401 || r.status === 403) throw new Error('rejected');
+    tana.inputToken = v; saveTana(tana); renderTana(); toast('Token saved. Brews will be sent; beans won’t sync with this kind of token.'); return;
+  } catch (e) {}
+  Object.assign(tana, saved); if (!tana.pat) delete tana.pat; if (!tana.inputToken) delete tana.inputToken; saveTana(tana);
+  toast('Tana didn’t accept that token. Check you copied all of it.', true, 7000);
+};
+
+// ---- backup (optional) ----
+$('exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify({format:'bloomflow-backup', version:2, createdAt:new Date().toISOString(), values:data}, null, 2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'bloomflow-backup-' + ctParts(new Date().toISOString()).ymd + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$('importFile').onchange = e => {
+  const file = e.target.files[0]; if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const j = JSON.parse(rd.result);
+      const v = j && j.values ? j.values : j;
+      if (!v || (!Array.isArray(v.history) && !Array.isArray(v.beans))) throw new Error('not a Bloom Flow backup');
+      let addedH = 0, addedB = 0;
+      (v.history || []).forEach(h => { if (h && h.id && !data.history.some(x => String(x.id) === String(h.id))) { data.history.push(h); addedH++; } });
+      (v.beans || []).forEach(b => { if (b && b.id && !data.beans.some(x => x.id === b.id || (b.tanaId && x.tanaId === b.tanaId))) { data.beans.push(b); addedB++; } });
+      save(); populateBeans(); loadBean(); renderHistory(); renderBeans();
+      toast('Restored ' + addedH + ' brew(s) and ' + addedB + ' bean(s). Nothing was overwritten.');
+    } catch (err) { toast('That file couldn’t be read: ' + errMsg(err), true); }
+    e.target.value = '';
+  };
+  rd.readAsText(file);
+};
+
+// ---- tabs ----
+function showTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+  if (name === 'history') renderHistory();
+  if (name === 'beans') { renderBeans(); if (tanaConnected() && Date.now() - new Date(data.beansSyncedAt || 0) > 10 * 60000) refreshBeansFromTana(true); }
+  if (name === 'tana') renderTana();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
+
+// ---- init ----
+function init() {
+  populateBeans();
+  if (data.lastRecipe && RECIPES[data.lastRecipe]) $('recipeSelect').value = data.lastRecipe;
+  loadBean();
+  $('startBtn').onclick = startBrew;
+  $('nextBtn').onclick = nextStep;
+  $('resetBtn').onclick = () => { if (!brewing || confirm('Stop this brew?')) resetBrew(); };
+  $('beanSelect').onchange = loadBean;
+  $('coffee').addEventListener('input', () => {   // water follows the dose at the current ratio
+    const c = +$('coffee').value;
+    if (c > 0) $('water').value = Math.round(c * curRatio);
+    updateRatio();
+  });
+  ['water', 'temp', 'grind', 'pourSeconds', 'firstSplit', 'strengthPours'].forEach(id => $(id).addEventListener('input', () => {
+    if (id === 'water') curRatio = (+$('water').value || 300) / (+$('coffee').value || 20);
+    updateRatio();
+  }));
+  $('grind').addEventListener('change', updateRatio);
+  $('strengthPours').addEventListener('change', updateRatio);
+  $('recipeSelect').onchange = () => { data.lastRecipe = $('recipeSelect').value; save(); generateSteps(); };
+  $('dateBanner').textContent = new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric', timeZone:TZ});
+  renderHistory(); renderTana();
+  handleOAuthReturn().then(() => {
+    if (tanaConnected() && Date.now() - new Date(data.beansSyncedAt || 0) > 6 * 3600000) refreshBeansFromTana(true);
+  });
+}
+init();
+</script>
+</body>
+</html>
