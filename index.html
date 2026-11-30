@@ -119,6 +119,47 @@ select, input { width: 100%; }
 details summary { color: var(--muted); font-size: 14px; margin-top: 16px; cursor: pointer; }
 .preview-step { font-size: 14px; padding: 4px 0; color: var(--text); }
 .preview-step .t { color: var(--muted); display: inline-block; min-width: 44px; }
+
+#brewArea {
+  position: fixed; inset: 0; background: #000; z-index: 150;
+  padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  flex-direction: column; align-items: center;
+  gap: 8px;
+}
+#brewArea .brew-top {
+  color: #666; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
+}
+.brew-cue { text-align: center; width: 100%; max-width: 440px; margin: auto 0; }
+.brew-action-label {
+  font-size: clamp(20px, 5.5vw, 28px);
+  font-weight: 800; letter-spacing: 0.14em; color: #f5c542;
+  text-transform: uppercase; margin-bottom: 2px;
+}
+.brew-action {
+  font-weight: 800; color: #fff;
+  line-height: 0.95; letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.brew-action.number { font-size: clamp(64px, 22vw, 120px); }
+.brew-action.words { font-size: clamp(42px, 13vw, 84px); letter-spacing: -0.02em; line-height: 1.05; margin-bottom: 6px; }
+.brew-deadline {
+  font-size: clamp(26px, 8vw, 44px); font-weight: 700; color: #f5c542;
+  margin-top: 10px; font-variant-numeric: tabular-nums; min-height: 1.1em;
+}
+.brew-timer-block { text-align: center; width: 100%; max-width: 280px; }
+.brew-timer-block .timer-display {
+  font-size: 36px; font-weight: 300; color: #fff; letter-spacing: -1px; margin: 0;
+}
+.pour-timer { font-size: 15px; color: #f5c542; margin-top: 2px; min-height: 20px; }
+.brew-progress-track { height: 6px; background: #222; border-radius: 6px; overflow: hidden; margin-top: 8px; }
+.brew-progress-bar { height: 100%; width: 0; background: #f5c542; border-radius: 6px; transition: width 0.4s linear; }
+.next-preview {
+  font-size: clamp(16px, 4.6vw, 20px); color: #cfcfcf; text-align: center;
+  max-width: 380px; line-height: 1.35; min-height: 1.4em; padding: 0 8px;
+}
+.brew-instruction { font-size: 14px; color: #777; text-align: center; max-width: 340px; min-height: 1.3em; }
+.brew-actions { width: 100%; max-width: 340px; display: flex; gap: 12px; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -196,25 +237,21 @@ details summary { color: var(--muted); font-size: 14px; margin-top: 16px; cursor
     <div id="stepsPreview" style="margin-top:16px;"></div>
   </div>
 
-  <div id="brewArea" style="display:none; position:fixed; inset:0; background:#000; z-index:50; padding:40px 20px; flex-direction:column; justify-content:center; align-items:center; gap:22px;">
-    <div id="stepProgress" style="color:#666; font-size:13px; letter-spacing:2px; text-transform:uppercase;"></div>
+  <div id="brewArea" style="display:none;">
+    <div id="stepProgress" class="brew-top"></div>
     <div id="valveBanner" class="valve-banner open">Valve open</div>
-    <div style="position:relative; width:240px; height:240px; display:flex; align-items:center; justify-content:center;">
-      <svg width="240" height="240" style="position:absolute; transform:rotate(-90deg);">
-        <circle cx="120" cy="120" r="100" fill="none" stroke="#222" stroke-width="8"/>
-        <circle id="progressRing" cx="120" cy="120" r="100" fill="none" stroke="#f5c542" stroke-width="8" stroke-linecap="round" stroke-dasharray="628" stroke-dashoffset="628"/>
-      </svg>
-      <div style="text-align:center; z-index:1;">
-        <div class="timer-display" id="timer" style="font-size:64px; font-weight:300; color:#fff; letter-spacing:-2px;">0:00</div>
-        <div id="pourTimer" style="font-size:15px; color:#f5c542; margin-top:4px; min-height:20px;">&nbsp;</div>
-      </div>
+    <div id="brewCue" class="brew-cue">
+      <div id="brewActionWrap"></div>
+      <div id="brewDeadline" class="brew-deadline"></div>
     </div>
-    <div id="scaleTarget" style="font-size:28px; font-weight:600; color:#fff;">— g</div>
-    <div style="text-align:center; max-width:340px;">
-      <div id="currentTitle" style="font-size:20px; font-weight:600; color:#fff; margin-bottom:4px;">Ready</div>
-      <div id="currentInstruction" style="font-size:15px; color:#888;">—</div>
+    <div class="brew-timer-block">
+      <div class="timer-display" id="timer">0:00</div>
+      <div id="pourTimer" class="pour-timer">&nbsp;</div>
+      <div class="brew-progress-track"><div id="brewProgressBar" class="brew-progress-bar"></div></div>
     </div>
-    <div style="width:100%; max-width:340px; display:flex; gap:12px;">
+    <div id="nextPreview" class="next-preview"></div>
+    <div id="currentInstruction" class="brew-instruction">—</div>
+    <div class="brew-actions">
       <button class="btn secondary" id="resetBtn" style="flex:1; background:#1a1a1a; color:#aaa; border:none; border-radius:12px; padding:14px;">Reset</button>
       <button class="btn" id="nextBtn" style="flex:2; display:none; background:#f5c542; color:#111; border:none; border-radius:12px; padding:14px; font-weight:600;">Next</button>
     </div>
@@ -412,14 +449,9 @@ function pouringSummary(method, coffee, water, firstSplit, strengthPours, pourSe
   if (method === 'switch-hybrid') return 'Valve open: ' + Math.round(water * 0.2) + ' g, then to ' + Math.round(water * 0.4) + ' g by 0:30; close at 1:15 and fill to ' + Math.round(water) + ' g; open at 1:45';
   return '';
 }
-function generateSteps() {
-  const coffee = +$('coffee').value || 20;
-  const water = +$('water').value || 300;
-  const pourSec = +$('pourSeconds').value || 13;
-  const method = $('recipeSelect').value;
-  const firstSplit = +$('firstSplit').value || 42;
-  const strengthPours = +$('strengthPours').value || 3;
-  steps = [];
+// ---- brew cues (pure) ----
+function buildSteps({coffee, water, pourSec, method, firstSplit, strengthPours}) {
+  const steps = [];
   if (method === '46') {
     const first40 = water * 0.4;
     const p1 = first40 * (firstSplit / 100);
@@ -467,6 +499,64 @@ function generateSteps() {
     steps.push({title:'Pour', instruction:'Pour to ' + water + ' g.', target: water, valve:'open', type:'pour', duration:60});
     steps.push({title:'Drawdown', instruction:'Wait for drain.', target: water, valve:'open', type:'wait'});
   }
+  return steps;
+}
+function stepKind(s) {
+  const title = (s.title || '').toLowerCase();
+  const instr = (s.instruction || '').toLowerCase();
+  return {
+    close: /\bclose\b/.test(title) || /close the valve/.test(instr),
+    open: title === 'open valve' || (/^open\b/.test(title) && /valve/.test(title)),
+    swirl: /swirl|stir/.test(title),
+    pour: s.type === 'pour',
+    wait: s.type === 'wait'
+  };
+}
+function currentCueLines(s) {
+  const k = stepKind(s);
+  const g = Math.round(s.target);
+  const lines = [];
+  if (k.close) lines.push('CLOSE VALVE');
+  if (k.open && !k.pour) lines.push('OPEN VALVE');
+  if (k.swirl && !k.pour) lines.push('STIR + SWIRL');
+  if (k.pour) lines.push('POUR TO ' + g + ' g');
+  else if (!lines.length) lines.push('WAIT');
+  return lines;
+}
+function nextCuePhrase(s) {
+  const k = stepKind(s);
+  const g = Math.round(s.target);
+  if (k.close && k.pour) return 'close valve, pour to ' + g + ' g';
+  if (k.close) return 'close valve';
+  if (k.open && !k.pour) return 'open valve';
+  if (k.swirl && !k.pour) return 'stir + swirl';
+  if (k.pour) return 'pour to ' + g + ' g';
+  return 'wait';
+}
+function currentDeadlineText(s, elapsedNow, start) {
+  if (s.until != null) return 'by ' + formatTime(s.until);
+  if (s.duration) return 'by ' + formatTime((start || 0) + s.duration);
+  return '';
+}
+function formatNextPreview(stepList, idx) {
+  const cur = stepList[idx], next = stepList[idx + 1];
+  if (!cur || !next) return '';
+  let at = null;
+  if (cur.until != null) at = cur.until;
+  else if (cur.duration) at = (cur.start || 0) + cur.duration;
+  const phrase = nextCuePhrase(next);
+  if (at != null) return 'Next: ' + phrase + ' at ' + formatTime(at);
+  return 'Next: ' + phrase;
+}
+// ---- end brew cues ----
+function generateSteps() {
+  const coffee = +$('coffee').value || 20;
+  const water = +$('water').value || 300;
+  const pourSec = +$('pourSeconds').value || 13;
+  const method = $('recipeSelect').value;
+  const firstSplit = +$('firstSplit').value || 42;
+  const strengthPours = +$('strengthPours').value || 3;
+  steps = buildSteps({coffee, water, pourSec, method, firstSplit, strengthPours});
   const r = RECIPES[method];
   $('recipeNote').textContent = r ? r.note : '';
   $('fourSixControls').style.display = method === '46' ? 'block' : 'none';
@@ -477,6 +567,78 @@ function generateSteps() {
     (s.valve === 'closed' ? ' <span class="valve closed">closed</span>' : '') + '</div>').join('');
 }
 function stepLength(s) { return s.until ? Math.max(1, s.until - (s.start || 0)) : s.duration; }
+let wakeLock = null, cueAudio = null;
+function initCueAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!cueAudio) cueAudio = new AC();
+    if (cueAudio.state === 'suspended') cueAudio.resume();
+  } catch (e) {}
+}
+function cueAlert() {
+  try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+  try {
+    if (!cueAudio) return;
+    if (cueAudio.state === 'suspended') cueAudio.resume();
+    const osc = cueAudio.createOscillator();
+    const gain = cueAudio.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.07, cueAudio.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, cueAudio.currentTime + 0.14);
+    osc.connect(gain);
+    gain.connect(cueAudio.destination);
+    osc.start();
+    osc.stop(cueAudio.currentTime + 0.15);
+  } catch (e) {}
+}
+async function requestWakeLock() {
+  try {
+    if (!navigator.wakeLock) return;
+    wakeLock = await navigator.wakeLock.request('screen');
+    wakeLock.addEventListener('release', () => { wakeLock = null; });
+  } catch (e) {}
+}
+function releaseWakeLock() {
+  const lock = wakeLock;
+  wakeLock = null;
+  if (lock) { try { lock.release(); } catch (e) {} }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && brewing) requestWakeLock();
+});
+function updateStepProgress(s, stepElapsed, len) {
+  const pt = $('pourTimer'), bar = $('brewProgressBar');
+  if (len) {
+    const remain = Math.max(0, len - stepElapsed);
+    if (pt) pt.textContent = s.type === 'pour' ? remain + 's pour' : remain + 's';
+    if (bar) {
+      bar.style.width = (100 * Math.min(1, stepElapsed / len)) + '%';
+      bar.style.background = s.type === 'pour' ? '#3b82f6' : '#f5c542';
+    }
+  } else {
+    if (pt) pt.textContent = '';
+    if (bar) { bar.style.width = '100%'; bar.style.background = '#333'; }
+  }
+}
+function renderBrewCue() {
+  const s = steps[currentStep];
+  if (!s) return;
+  const lines = currentCueLines(s);
+  const pourLine = lines.find(l => l.startsWith('POUR TO '));
+  const other = lines.filter(l => !l.startsWith('POUR TO '));
+  let html = '';
+  other.forEach(l => { html += '<div class="brew-action words">' + esc(l) + '</div>'; });
+  if (pourLine) {
+    html += '<div class="brew-action-label">POUR TO</div>';
+    html += '<div class="brew-action number">' + esc(pourLine.slice(8)) + '</div>';
+  }
+  if (!html) html = '<div class="brew-action words">—</div>';
+  $('brewActionWrap').innerHTML = html;
+  $('brewDeadline').textContent = currentDeadlineText(s, elapsed, s.start || 0);
+  $('nextPreview').textContent = formatNextPreview(steps, currentStep);
+}
 function startBrew() {
   if (brewing) return;
   generateSteps();
@@ -485,6 +647,8 @@ function startBrew() {
   $('brewArea').style.display = 'flex';
   if (steps[0]) steps[0].start = 0;
   highlightStep();
+  initCueAudio();
+  requestWakeLock();
   timerInterval = setInterval(() => {
     elapsed++;
     updateTimer();
@@ -492,13 +656,7 @@ function startBrew() {
     if (!s) return;
     const stepElapsed = elapsed - (s.start || 0);
     const len = stepLength(s);
-    if (len) {
-      const remain = Math.max(0, len - stepElapsed);
-      $('pourTimer').textContent = s.type === 'pour' ? remain + 's pour' : remain + 's';
-      const ring = $('progressRing');
-      ring.style.strokeDashoffset = 628 * (1 - Math.min(1, stepElapsed / len));
-      ring.style.stroke = s.type === 'pour' ? '#3b82f6' : '#f5c542';
-    }
+    updateStepProgress(s, stepElapsed, len);
     if (s.until && elapsed >= s.until) nextStep();
     else if (!s.until && s.duration && stepElapsed >= s.duration) nextStep();
   }, 1000);
@@ -509,33 +667,29 @@ function nextStep() {
     currentStep++;
     if (steps[currentStep]) steps[currentStep].start = elapsed;
     highlightStep();
+    cueAlert();
   } else finishBrew();
 }
 function highlightStep() {
   const s = steps[currentStep];
   if (!s) return;
-  $('currentTitle').textContent = s.title;
   $('currentInstruction').textContent = s.instruction;
-  $('scaleTarget').textContent = Math.round(s.target) + ' g';
   $('stepProgress').textContent = 'Step ' + (currentStep + 1) + ' / ' + steps.length;
   const vb = $('valveBanner');
   vb.className = 'valve-banner ' + (s.valve === 'closed' ? 'closed' : 'open');
   vb.textContent = s.valve === 'closed' ? 'Valve closed' : 'Valve open';
-  const pt = $('pourTimer'), ring = $('progressRing');
   const len = stepLength(s);
-  if (len) {
-    pt.textContent = s.type === 'pour' ? len + 's pour' : len + 's';
-    ring.style.strokeDashoffset = 628;
-    ring.style.stroke = s.type === 'pour' ? '#3b82f6' : '#f5c542';
-  } else { pt.textContent = ''; ring.style.strokeDashoffset = 0; ring.style.stroke = '#666'; }
+  updateStepProgress(s, 0, len);
   $('nextBtn').style.display = 'block';
   $('nextBtn').textContent = (currentStep === steps.length - 1) ? 'Finish' : 'Next';
   updateTimer();
+  renderBrewCue();
 }
 function updateTimer() { $('timer').textContent = formatTime(elapsed); }
 function finishBrew() {
   clearInterval(timerInterval);
   brewing = false;
+  releaseWakeLock();
   $('finishSummary').textContent = 'Total time ' + formatTime(elapsed) + ' · ' + (RECIPES[$('recipeSelect').value] || {}).label;
   $('saveRating').textContent = (canSend() && tana.autoSend) ? 'Save & send to Tana' : 'Save Brew';
   $('ratingModal').style.display = 'flex';
@@ -543,8 +697,8 @@ function finishBrew() {
 function resetBrew() {
   clearInterval(timerInterval);
   brewing = false; elapsed = 0; currentStep = -1;
+  releaseWakeLock();
   $('timer').textContent = '0:00';
-  $('scaleTarget').textContent = '— g';
   $('setupArea').style.display = 'block';
   $('brewArea').style.display = 'none';
   generateSteps();
