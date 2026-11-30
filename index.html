@@ -131,23 +131,12 @@ details summary { color: var(--muted); font-size: 14px; margin-top: 16px; cursor
   color: #666; font-size: 13px; letter-spacing: 2px; text-transform: uppercase;
 }
 .brew-cue { text-align: center; width: 100%; max-width: 440px; }
-.brew-action-label {
-  font-size: clamp(20px, 5.5vw, 28px);
-  font-weight: 800; letter-spacing: 0.14em; color: #f5c542;
-  text-transform: uppercase; margin-bottom: 2px;
-}
 .brew-action {
-  font-weight: 800; color: #fff;
-  line-height: 0.95; letter-spacing: -0.04em;
-  font-variant-numeric: tabular-nums;
-  text-wrap: balance;
+  font-size: 28px; font-weight: 700; color: #fff; line-height: 1.25;
+  font-variant-numeric: tabular-nums; text-wrap: balance; min-height: 1.25em;
 }
-.brew-action.number { font-size: clamp(64px, 22vw, 120px); }
-.brew-action.words { font-size: clamp(42px, 13vw, 84px); letter-spacing: -0.02em; line-height: 1.05; margin-bottom: 6px; }
-.brew-deadline {
-  font-size: clamp(26px, 8vw, 44px); font-weight: 700; color: #f5c542;
-  margin-top: 6px; font-variant-numeric: tabular-nums; min-height: 1.1em;
-}
+.brew-action .cue-g { color: #f5c542; }
+.brew-action .cue-when { color: #aaa; font-weight: 600; }
 .next-preview {
   font-size: clamp(16px, 4.6vw, 20px); color: #cfcfcf; text-align: center;
   max-width: 380px; line-height: 1.35; min-height: 1.4em; padding: 0 8px;
@@ -245,8 +234,7 @@ details summary { color: var(--muted); font-size: 14px; margin-top: 16px; cursor
       </div>
     </div>
     <div id="brewCue" class="brew-cue">
-      <div id="brewActionWrap"></div>
-      <div id="brewDeadline" class="brew-deadline"></div>
+      <div id="brewActionWrap" class="brew-action"></div>
     </div>
     <div id="nextPreview" class="next-preview"></div>
     <div id="currentInstruction" class="brew-instruction">—</div>
@@ -625,17 +613,16 @@ function renderBrewCue() {
   const s = steps[currentStep];
   if (!s) return;
   const lines = currentCueLines(s);
-  const pourLine = lines.find(l => l.startsWith('POUR TO '));
-  const other = lines.filter(l => !l.startsWith('POUR TO '));
-  let html = '';
-  other.forEach(l => { html += '<div class="brew-action words">' + esc(l) + '</div>'; });
-  if (pourLine) {
-    html += '<div class="brew-action-label">POUR TO</div>';
-    html += '<div class="brew-action number">' + esc(pourLine.slice(8)) + '</div>';
-  }
-  if (!html) html = '<div class="brew-action words">—</div>';
-  $('brewActionWrap').innerHTML = html;
-  $('brewDeadline').textContent = currentDeadlineText(s, elapsed, s.start || 0);
+  const k = stepKind(s);
+  const parts = lines.map(l => {
+    if (l.startsWith('POUR TO ')) return 'pour to <span class="cue-g">' + esc(l.slice(8)) + '</span>';
+    return esc(l.toLowerCase());
+  });
+  let html = parts.join(', ');
+  html = html.charAt(0).toUpperCase() + html.slice(1);
+  const dl = currentDeadlineText(s, elapsed, s.start || 0);
+  if (dl) html += ' <span class="cue-when">' + esc(k.wait && !k.pour ? dl.replace(/^by /, 'until ') : dl) + '</span>';
+  $('brewActionWrap').innerHTML = html || '—';
   $('nextPreview').textContent = formatNextPreview(steps, currentStep);
 }
 function startBrew() {
