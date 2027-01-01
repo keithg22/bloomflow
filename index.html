@@ -334,7 +334,7 @@ const TANA = {
   brewTag: '43pOdGDQsugk',
   f: { date:'UXmb2FcQRV4H', beans:'4FI-SULSJkzY', method:'pKg-UiDeO2Fg', coffee:'M3kezbXiau3l', water:'AViUo9VHdxMg',
        temp:'V3NrFDKGoz9Z', grind:'E3oXf0gtNz9N', time:'biVgi5eEIJm8', pouring:'47TEy4aH3JyN', rating:'wctRF0o6Eit-', summary:'Axzy4iiYXOdf' },
-  bf: { roaster:'jQzwS1QFhCdI', origin:'Kpx7gXluPYf9', process:'hX4Q6MEYMVZc', roastDate:'jGREE8GF8DyG', expected:'641wTigtCr6X', status:'aoMaWX20jgSy' }
+  bf: { roaster:'jQzwS1QFhCdI', origin:'Kpx7gXluPYf9', process:'hX4Q6MEYMVZc', roastDate:'jGREE8GF8DyG', expected:'641wTigtCr6X', status:'aoMaWX20jgSy', inStock:'0TQZD16kPU3a' }
 };
 // Beans logged in Tana as of 2026-11-23; replaced by a live read once Tana is connected.
 const TANA_SNAPSHOT = [
@@ -372,7 +372,10 @@ try {
   if (!Array.isArray(data.history)) data.history = [];
 } catch (e) { data = clone(DEFAULT_DATA); }
 if (!Array.isArray(data.dismissedTanaIds)) data.dismissedTanaIds = [];
+const STOCK_SCHEMA = 1;
+const STARTER_BEAN_IDS = {onyx:1, ethiopia:1, house:1};
 function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+if (data.stockSchema !== STOCK_SCHEMA) { data.stockSchema = STOCK_SCHEMA; data.beansSyncedAt = null; save(); }
 
 function mergeTanaBean(tb, opts) {
   opts = opts || {};
@@ -383,6 +386,7 @@ function mergeTanaBean(tb, opts) {
     b = data.beans.find(x => !x.tanaId && (normName(x.name) === n || (n && normName(x.name).length > 6 && n.includes(normName(x.name)))));
   }
   const meta = {tanaId:tb.tanaId, name:tb.name, roaster:tb.roaster || '', origin:tb.origin || '', process:tb.process || '', roastDate:tb.roastDate || '', expected:tb.expected || '', status:tb.status || ''};
+  if (tb.inStock === true || tb.inStock === false) meta.inStock = tb.inStock;
   if (b) { Object.assign(b, meta); }
   else {
     b = Object.assign({id:'tana-' + tb.tanaId, coffee:tb.coffee || 20, ratio:tb.ratio || 15, temp:tb.temp || 205, grind:tb.grind || 9, firstSplit:42, strengthPours:3, pourSeconds:13}, meta);
@@ -397,6 +401,14 @@ function sortedBeans() {
     return String(b.roastDate || '').localeCompare(String(a.roastDate || ''));
   });
 }
+function beanInStock(b) {
+  if (!b) return false;
+  if (b.inStock === true) return true;
+  if (b.inStock === false) return false;
+  if (!b.tanaId && !STARTER_BEAN_IDS[b.id]) return true;
+  return false;
+}
+function visibleBeans() { return sortedBeans().filter(beanInStock); }
 
 // ---- Tana settings ----
 function loadTana() { try { return JSON.parse(localStorage.getItem(TANA_KEY)) || {}; } catch (e) { return {}; } }
@@ -744,8 +756,10 @@ $('skipRating').onclick = () => {
 function populateBeans() {
   const sel = $('beanSelect');
   const keep = sel.value || data.lastBeanId;
-  sel.innerHTML = sortedBeans().map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + (b.roastDate ? ' · roasted ' + esc(fmtRoast(b.roastDate)) : '') + '</option>').join('');
-  if (keep && data.beans.some(b => b.id === keep)) sel.value = keep;
+  const beans = visibleBeans();
+  sel.innerHTML = beans.map(b => '<option value="' + esc(b.id) + '">' + esc(b.name) + (b.roastDate ? ' · roasted ' + esc(fmtRoast(b.roastDate)) : '') + '</option>').join('');
+  if (keep && beans.some(b => b.id === keep)) sel.value = keep;
+  else if (beans.length) sel.value = beans[0].id;
   const grind = $('grind');
   if (!grind.options.length) {
     let html = '';
@@ -760,7 +774,11 @@ function setGrind(v) {
 }
 function loadBean() {
   const b = data.beans.find(x => x.id === $('beanSelect').value);
-  if (!b) return;
+  if (!b || !beanInStock(b)) {
+    $('beanInfo').textContent = 'No beans in stock.';
+    setGrind(9);
+    return;
+  }
   data.lastBeanId = b.id; save();
   $('coffee').value = b.coffee || 20;
   curRatio = +b.ratio || 15;
@@ -784,13 +802,15 @@ function renderBeans() {
     ? (data.beansSyncedAt ? 'From your Tana #Bean Profile nodes · updated ' + new Date(data.beansSyncedAt).toLocaleString('en-US', {timeZone:TZ, month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) + ' CT' : 'Connected to Tana.')
     : 'Showing the beans in your Tana as of Nov 23. Connect Tana (Tana tab) to keep this list in sync automatically.';
   $('refreshBeansBtn').style.display = tanaConnected() ? 'block' : 'none';
-  $('beanList').innerHTML = sortedBeans().map(b =>
+  const beans = visibleBeans();
+  $('beanList').innerHTML = beans.length ? beans.map(b =>
     '<div class="history-item"><div style="font-weight:600">' + esc(b.name) + (b.tanaId ? '<span class="pill tana">Tana</span>' : '<span class="pill">this device</span>') + '</div>' +
     '<div class="hist-meta">' + esc([b.roaster, b.origin, b.process].filter(Boolean).join(' · ')) +
     (b.roastDate ? '<br>Roasted ' + esc(fmtRoast(b.roastDate)) : '') + (b.status ? ' · ' + esc(b.status) : '') +
     (b.expected ? '<br>' + esc(b.expected) : '') +
     '<br>Last used: ' + (b.coffee || 20) + ' g · 1:' + (+(b.ratio || 15)).toFixed(1) + ' · ' + (b.temp || 205) + '°F · grind ' + (+(b.grind || 9)).toFixed(1) + '</div>' +
-    '<div class="hist-actions"><button class="btn small secondary" data-delbean="' + esc(b.id) + '">Remove</button></div></div>').join('');
+    '<div class="hist-actions"><button class="btn small secondary" data-delbean="' + esc(b.id) + '">Remove</button></div></div>').join('')
+    : '<div class="helper">No beans in stock.</div>';
 }
 $('beanList').addEventListener('click', e => {
   const id = e.target.getAttribute('data-delbean');
@@ -806,12 +826,13 @@ $('addBeanBtn').onclick = async () => {
   const name = (prompt('Bean name (e.g. Roaster — Coffee):') || '').trim();
   if (!name) return;
   const origin = (prompt('Origin / process (optional):') || '').trim();
-  const b = {id:'bean-' + Date.now(), name, origin, coffee:20, ratio:15, temp:205, grind:9, firstSplit:42, strengthPours:3, pourSeconds:13};
+  const b = {id:'bean-' + Date.now(), name, origin, coffee:20, ratio:15, temp:205, grind:9, firstSplit:42, strengthPours:3, pourSeconds:13, inStock:true};
   data.beans.push(b); save();
   if (tanaConnected() && confirm('Also add “' + name + '” to Tana as a #Bean Profile under Coffee?')) {
     try {
       const paste = '- ' + tp(name) + ' #[[^' + TANA.beanTag + ']]\n' + (origin ? '  - [[^' + TANA.bf.origin + ']]:: ' + tp(origin) + '\n' : '') +
-        '  - [[^' + TANA.bf.status + ']]:: Not yet tasted\n';
+        '  - [[^' + TANA.bf.status + ']]:: Not yet tasted\n' +
+        '  - [[^' + TANA.bf.inStock + ']]:: [X]\n';
       const res = await mcpTool('import_tana_paste', {parentNodeId: TANA.coffeeNode, content: paste, idempotencyKey: 'bloomflow-bean-' + b.id});
       const nid = findNodeId(res);
       if (nid) b.tanaId = nid;
@@ -1060,7 +1081,14 @@ async function mcpTool(name, args, attempt) {
 function parseBeanMarkdown(md, fallbackName, structuredName) {
   const get = label => { const m = new RegExp('\\*\\*' + label + '\\*\\*:\\s*(.+?)\\s*(?:<!--|$)', 'm').exec(md); return m ? decodeHtml(m[1].replace(/\[([^\]]+)\]\(tana:[^)]+\)/g, '$1')).trim() : ''; };
   let name = decodeHtml(structuredName || '') || decodeHtml(fallbackName || '').replace(/\s+—\s+ordered\s+.*$/i, '').trim();
-  return {name, roaster:get('Roaster'), origin:get('Origin'), process:get('Processing'), roastRaw:get('Roast date'), expected:get('Expected flavor'), status:get('Brew status')};
+  return {name, roaster:get('Roaster'), origin:get('Origin'), process:get('Processing'), roastRaw:get('Roast date'), expected:get('Expected flavor'), status:get('Brew status'), inStockRaw:get('In stock')};
+}
+function inStockFromRaw(raw) {
+  const s = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!s) return false;
+  if (/SYS_V04/i.test(s) || /^\[\s*\]$/.test(s) || /^(no|false|unchecked)$/i.test(s)) return false;
+  if (/SYS_V03/i.test(s) || /^\[\s*[xX]\s*\]$/.test(s) || /^(yes|true|checked)$/i.test(s)) return true;
+  return false;
 }
 function roastToYmd(raw, createdIso) {
   if (!raw) return '';
@@ -1085,13 +1113,17 @@ async function refreshBeansFromTana(quiet) {
     let n = 0;
     for (const node of list) {
       let info = parseBeanMarkdown('', node.name, null);
+      let readOk = false;
       try {
         const rn = await mcpTool('read_node', {nodeId: node.id, maxDepth: 1});
         const md = (rn.structured && rn.structured.markdown) || rn.text || '';
         info = parseBeanMarkdown(md, node.name, rn.structured && rn.structured.name);
+        readOk = true;
       } catch (e) {}
-      mergeTanaBean({tanaId: node.id, name: info.name || node.name, roaster: info.roaster, origin: info.origin, process: info.process,
-        roastDate: roastToYmd(info.roastRaw, node.created), expected: info.expected, status: info.status});
+      const tb = {tanaId: node.id, name: info.name || node.name, roaster: info.roaster, origin: info.origin, process: info.process,
+        roastDate: roastToYmd(info.roastRaw, node.created), expected: info.expected, status: info.status};
+      if (readOk) tb.inStock = inStockFromRaw(info.inStockRaw);
+      mergeTanaBean(tb);
       n++;
     }
     data.beansSyncedAt = new Date().toISOString(); save();
